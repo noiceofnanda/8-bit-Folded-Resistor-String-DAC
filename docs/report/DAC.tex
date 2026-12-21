@@ -1,0 +1,466 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{geometry}
+\geometry{margin=0.75in}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{mathpazo}
+\usepackage{calligra}
+\title{\vspace{10em} \textbf{\Large{Design and Simulation}} \\ {\calligra of an} \\ \textbf{\Huge{8-bit Folded Resistor String DAC}}}
+
+\author{Nanda Kishore Yadla \\ nandakishore1704@gmail.com \\ Indian Institute of Technology Mandi}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\newpage
+
+\tableofcontents
+\newpage
+
+\begin{abstract}
+This paper presents the design and simulation of an 8-bit Digital-to-Analog Converter (DAC) implemented in TSMC 65nm CMOS technology. Two architectures are explored and compared: a conventional Transmission Gate (TG) based resistor string DAC and a Segmented Folded Resistor String DAC. The segmented architecture splits the 8-bit resolution into two 4-bit stages, where the LSB DAC operates with a scaled reference voltage of $V_{\text{ref}}/16$. This approach reduces the resistor count from 256 to 32 (87.5\% reduction) and switch count from 272 to 40 (85.3\% reduction). Simulation results show that the segmented DAC achieves an ENOB of 7.51 bits, SINAD of 46.98 dB, SFDR of 52.47 dBc, and THD of 0.243\%, outperforming the conventional Single Stage DAC which achieves 7.27 bits ENOB and 0.396\% THD. Both designs meet the minimum LSB frequency requirement of 10 kHz and operate at a supply voltage of 1.2 V.
+\end{abstract}
+\newpage
+\section{Introduction}
+Digital-to-Analog Converters (DACs) are fundamental building blocks in modern mixed-signal systems, serving as the interface between digital signal processing and the analog world. Applications ranging from audio systems to wireless communications require high-resolution, low-power, and area-efficient DACs.
+
+This report presents the design and simulation of an 8-bit DAC implemented in TSMC 65nm CMOS technology. Two architectures are explored:
+
+\begin{enumerate}
+    \item \textbf{Single Stage based DAC}: Uses transmission gates as switches for lower ON-resistance ($R_{\text{on}}$) and improved linearity.
+    \item \textbf{Segmented Folded Resistor String DAC}: Uses a folded architecture with two 4-bit resistor strings to achieve 8-bit resolution, where the LSB DAC uses $V_{\text{ref}}/16$ as its reference.
+\end{enumerate}
+
+The minimum LSB frequency is \SI{10}{kHz}, and the supply voltage is $V_{\text{DD}} = \SI{1.2}{V}$.
+
+\section{Design Specifications}
+\begin{table}[H]
+\centering
+\caption{DAC Design Specifications and Performance Targets}
+\label{tab:specs}
+\begin{tabular}{l c c}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Unit} \\
+\midrule
+\multicolumn{3}{c}{\textbf{Basic Specifications}} \\
+\midrule
+Resolution & 8 & bits \\
+Technology & TSMC 65nm & -- \\
+Supply Voltage ($V_{\text{DD}}$) & 1.2 & V \\
+Minimum LSB Frequency & 10 & kHz \\
+Reference Voltage ($V_{\text{ref}}$) & 1.2 & V \\
+LSB Size & $V_{\text{ref}}/2^8 = 4.6875$ & mV \\
+DAC Type & Folded Resistor String & -- \\
+Switch Type & Transmission Gate (TG) & -- \\
+\midrule
+
+\multicolumn{3}{c}{\textbf{Performance Metrics}} \\
+\midrule
+Differential Non-Linearity (DNL) & $< \pm 0.5$ & LSB \\
+Integral Non-Linearity (INL) & $< \pm 0.5$ & LSB \\
+Signal-to-Noise Ratio (SNR) & $> 48$ & dB \\
+Signal-to-Noise \& Distortion Ratio (SINAD) & $> 46$ & dB \\
+Effective Number of Bits (ENOB) & $> 7.5$ & bits \\
+Spurious Free Dynamic Range (SFDR) & $> 50$ & dBc \\
+Total Harmonic Distortion (THD) & $< 0.5$ & \% \\
+Dynamic Range (DR) & $> 48$ & dB \\
+\midrule
+\multicolumn{3}{c}{\textbf{Ideal Theoretical Limits}} \\
+\midrule
+Ideal SNR ($6.02N + 1.76$) & 49.92 & dB \\
+Ideal ENOB (for measured SNR) & 8 & bits \\
+Ideal DNL/INL & 0 & LSB \\
+\bottomrule
+\end{tabular}
+\end{table}
+\section{Key Equations}
+
+
+\begin{table}[H]
+\centering
+\caption{DAC Characterization Formulas}
+\label{tab:dac_formulas}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.35\textwidth} >{\raggedright\arraybackslash}p{0.55\textwidth}}
+\toprule
+\textbf{Parameter} & \textbf{Formula} \\
+\midrule
+LSB Voltage & 
+\( \displaystyle \text{LSB} = \frac{V_{\text{ref}}}{2^N} = \frac{1.2}{256} = \SI{4.6875}{mV} \) \\
+\midrule
+Differential Non-Linearity (DNL) & 
+\( \displaystyle \text{DNL}[k] = \frac{V_{\text{out}}[k+1] - V_{\text{out}}[k]}{\text{LSB}} - 1 \) \\
+\midrule
+Integral Non-Linearity (INL) & 
+\( \displaystyle \text{INL}[k] = \sum_{i=0}^{k-1} \text{DNL}[i] \) \\
+\midrule
+Signal-to-Noise Ratio (SNR) & 
+\( \displaystyle \text{SNR} = 20\log_{10}\left(\frac{V_{\text{signal,rms}}}{V_{\text{noise,rms}}}\right) \) \\
+\midrule
+Signal-to-Noise and Distortion Ratio (SINAD) & 
+\( \displaystyle \text{SINAD} = 20\log_{10}\left(\frac{V_{\text{signal,rms}}}{\sqrt{V_{\text{noise,rms}}^2 + V_{\text{distortion,rms}}^2}}\right) \) \\
+\midrule
+Effective Number of Bits (ENOB) & 
+\( \displaystyle \text{ENOB} = \frac{\text{SINAD} - 1.76}{6.02} \) \\
+\midrule
+Spurious Free Dynamic Range (SFDR) & 
+\( \displaystyle \text{SFDR} = 20\log_{10}\left(\frac{\text{Peak Signal Amplitude}}{\text{Peak Spurious Amplitude}}\right) \) \\
+\midrule
+Total Harmonic Distortion (THD) & 
+\( \displaystyle \text{THD} = \frac{\sqrt{V_2^2 + V_3^2 + \cdots + V_n^2}}{V_1} \) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Folded Resistor String DAC: Working Principle}
+
+\subsection{Basic Resistor String DAC Operation}
+A conventional N-bit resistor string DAC consists of $2^N$ equal resistors connected in series between $V_{\text{ref}}$ and GND, as shown conceptually in Fig.~\ref{fig:folded_concept}. Each tap point between resistors provides a unique voltage level. The output voltage is given by:
+
+\[
+V_{\text{out}} = \frac{D}{2^N} \cdot V_{\text{ref}}
+\]
+
+where $D$ is the digital input code (0 to $2^N - 1$). For an 8-bit DAC, this requires 256 resistors and 256 switches. While this architecture offers monotonicity and good linearity, the exponential increase in resistor count with resolution makes it area-inefficient for higher resolutions.
+
+\subsection{Folded Resistor String Architecture}
+The folded resistor string architecture, illustrated in Fig.~\ref{fig:folded_concept}, addresses the area limitation by reorganizing the resistor network into a 2D matrix structure. Instead of a single linear string of $2^N$ resistors, the folded approach uses:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{dac_concept.jpeg}
+\caption{Conceptual representation of decoder-based selection in folded resistor string architecture.}
+\label{fig:folded_concept}
+\end{figure}
+\begin{itemize}
+    \item A resistor array arranged in rows and columns
+    \item Row decoders and column decoders to select the appropriate tap point
+    \item A significantly reduced number of resistors: $2^{N/2} + 2^{N/2}$ instead of $2^N$
+\end{itemize}
+
+For an 8-bit DAC, the folded architecture requires only $2^4 + 2^4 = 32$ resistors, compared to 256 resistors in the conventional approach. This represents an \textbf{87.5\% reduction} in resistor count.
+
+The folded structure works by:
+\begin{enumerate}
+    \item Splitting the N-bit input into two equal halves (MSB and LSB groups)
+    \item Using the MSB bits to select a row (coarse voltage selection)
+    \item Using the LSB bits to select a column (fine voltage interpolation)
+    \item The selected row and column together identify the unique voltage tap point
+\end{enumerate}
+
+
+\subsection{Segmented Folded Resistor String DAC}
+The segmented architecture takes the folding concept further by cascading two independent DAC stages. This approach, inspired by two-stage DAC designs, achieves high resolution with optimal area utilization.
+
+\subsubsection{Architecture Breakdown}
+The 8-bit segmented DAC is implemented as:
+
+\[
+8\text{-bit} = 4\text{-bit (MSB)} + 4\text{-bit (LSB)}
+\]
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{seg.png}
+\caption{Conceptual representation of Segmented DAC.}
+\label{fig:seg_concept}
+\end{figure}
+\begin{itemize}
+    \item \textbf{First Stage (MSB DAC)}: A 4-bit folded resistor string DAC operating with the full reference voltage $V_{\text{ref}} = \SI{1.2}{V}$. This stage generates 16 coarse voltage levels.
+    
+    \item \textbf{Second Stage (LSB DAC)}: Another 4-bit folded resistor string DAC, but operating with a scaled reference voltage of $V_{\text{ref}}/16 = \SI{75}{mV}$. This stage generates 16 fine voltage levels within each coarse step.
+\end{itemize}
+
+The total output voltage is the sum of both stages:
+
+\[
+V_{\text{out}} = V_{\text{MSB}} + V_{\text{LSB}}
+\]
+
+where:
+\[
+V_{\text{MSB}} = V_{\text{ref}} \cdot \frac{D_{\text{MSB}}}{16}, \quad
+V_{\text{LSB}} = \frac{V_{\text{ref}}}{16} \cdot \frac{D_{\text{LSB}}}{16} = V_{\text{ref}} \cdot \frac{D_{\text{LSB}}}{256}
+\]
+
+\subsubsection{Role of the Non-Inverting Amplifier}
+In the segmented architecture, a non-inverting amplifier (summing amplifier) plays a critical role in isolating the two stages. The amplifier serves as adder for summation of $V_{\text{MSB}}$ and $V_{\text{LSB}}$.
+
+\subsection{Mathematical Formulation}
+The output voltage of the segmented DAC can be expressed as:
+
+\[
+V_{\text{out}} = V_{\text{ref}} \left( \frac{D_{\text{MSB}}}{16} + \frac{D_{\text{LSB}}}{256} \right)
+\]
+
+where $D_{\text{MSB}}$ (0 to 15) and $D_{\text{LSB}}$ (0 to 15) are the decimal equivalents of the 4-bit MSB and LSB inputs, respectively.
+
+The overall resolution is maintained as:
+
+\[
+\text{LSB}_{\text{total}} = \frac{V_{\text{ref}}}{256} = \SI{4.6875}{mV}
+\]
+
+This segmented approach offers several advantages:
+\begin{itemize}
+    \item \textbf{Area Efficiency}: $32$ resistors instead of $256$ (87.5\% reduction)
+    \item \textbf{Reduced Switch Count}: $40$ switches instead of $272$ (85.3\% reduction)
+    \item \textbf{Improved Matching}: Smaller resistor strings have better matching characteristics
+\end{itemize}
+
+\section{Circuit Implementation}
+
+\subsection{Building Blocks}
+
+\paragraph{3-Input AND Gate}
+The 3-input AND gate, shown in Fig.~\ref{fig:and_3}, is used as a basic logic element in the decoder circuits, enabling proper enable signals for switch selection.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{And_3.png}
+\caption{3-input AND gate schematic used in decoder logic.}
+\label{fig:and_3}
+\end{figure}
+
+\paragraph{2-to-4 Decoder}
+The 2-to-4 decoder, shown in Fig.~\ref{fig:dec_2x4}, takes 2 input bits and generates 4 output select lines for address decoding.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{Dec_2x4.png}
+\caption{2-to-4 decoder schematic.}
+\label{fig:dec_2x4}
+\end{figure}
+
+\paragraph{4-to-16 Decoder}
+The 4-to-16 decoder, shown in Fig.~\ref{fig:dec_4x16}, expands 4 input bits to 16 output lines for row and column selection.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{Dec_4x16.png}
+\caption{4-to-16 decoder schematic.}
+\label{fig:dec_4x16}
+\end{figure}
+
+\paragraph{Transmission Gate with Resistor}
+The TG\_R cell, shown in Fig.~\ref{fig:tg_r}, combines a transmission gate with a series resistor, forming the basic switching element in the folded resistor string.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.3\textwidth]{TG_R.png}
+\caption{Transmission gate with resistor (TG\_R) cell.}
+\label{fig:tg_r}
+\end{figure}
+
+\paragraph{Transmission Gate}
+The transmission gate, shown in Fig.~\ref{fig:tg}, is the fundamental switching element used at the very last row. It consists of complementary NMOS and PMOS transistors to achieve low and linear ON-resistance.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.3\textwidth]{TG.png}
+\caption{Transmission gate (TG) schematic.}
+\label{fig:tg}
+\end{figure}
+
+\subsection{4-bit DAC Cell}
+The 4-bit DAC cell, shown in Fig.~\ref{fig:dac_4}, serves as the fundamental building block for the segmented architecture.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{dac_4.png}
+\caption{4-bit DAC cell used in the segmented architecture.}
+\label{fig:dac_4}
+\end{figure}
+
+\subsection{Complete Single Stage DAC}
+The complete 8-bit folded resistor string DAC using transmission gate switches is shown in Fig.~\ref{fig:dac_tg}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{dac_tg.png}
+\caption{Complete 8-bit folded resistor string DAC using transmission gate switches.}
+\label{fig:dac_tg}
+\end{figure}
+
+\subsection{Complete Segmented DAC}
+The complete segmented 8-bit DAC, formed by combining two 4-bit DAC cells, is shown in Fig.~\ref{fig:dac_seg}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{dac_seg.png}
+\caption{Complete segmented 8-bit folded resistor string DAC.}
+\label{fig:dac_seg}
+\end{figure}
+
+\section{Simulation Results}
+
+\subsection{Transient Response}
+Figure~\ref{fig:tran_seg} shows the transient response of the segmented DAC, while Fig.~\ref{fig:tran_tg} shows the response of the Single Stage DAC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{tran_seg.png}
+\caption{Transient response of the segmented DAC.}
+\label{fig:tran_seg}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{tran_tg.png}
+\caption{Transient response of the Single Stage DAC.}
+\label{fig:tran_tg}
+\end{figure}
+\newpage
+\subsection{Ideal vs. Achieved Output}
+Figure~\ref{fig:ideal_mine_seg} shows the ideal transient response, and Fig.~\ref{fig:ideal_mine_seg_sine} shows the response with a sine wave input.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{ideal_mine_seg.png}
+\caption{Ideal and achieved transient response of the segmented DAC (0 to \SI{128}{ms}).}
+\label{fig:ideal_mine_seg}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{ideal_mine_seg_sine.png}
+\caption{Segmented DAC output for sine wave input.}
+\label{fig:ideal_mine_seg_sine}
+\end{figure}
+\newpage
+\subsection{Dynamic Range Measurement}
+Figure~\ref{fig:va} shows the dynamic range measurement with varying input amplitude.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{Va.jpg}
+\caption{Dynamic range measurement: output for varying input sine wave amplitudes.}
+\label{fig:va}
+\end{figure}
+
+\section{Frequency Domain Analysis}
+
+\subsection{Segmented DAC Performance}
+Figure~\ref{fig:dac_seg_snr} shows the spectrum and SNR analysis of the segmented DAC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{DAC_seg_snr.png}
+\caption{Frequency spectrum of the segmented DAC.}
+\label{fig:dac_seg_snr}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Segmented DAC Performance Metrics}
+\label{tab:seg_perf}
+\begin{tabular}{l c}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+ENOB & 7.51 bits \\
+SINAD & 46.98 dB \\
+SNR & 48.25 dB \\
+SFDR & 52.47 dBc \\
+THD & 0.243\% \\
+DC Power & -4.445 dB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Single Stage DAC Performance}
+Figure~\ref{fig:dac_tg_snr} shows the spectrum analysis of the Single Stage DAC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{DAC_tg_snr.png}
+\caption{Frequency spectrum of the Single Stage DAC.}
+\label{fig:dac_tg_snr}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{TG DAC Performance Metrics}
+\label{tab:tg_perf}
+\begin{tabular}{l c}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+ENOB & 7.27 bits \\
+SINAD & 45.51 dB \\
+SNR & 48.81 dB \\
+SFDR & 52.33 dBc \\
+THD & 0.396\% \\
+DC Power & -4.445 dB \\
+\bottomrule
+\end{tabular}
+\end{table}
+\newpage
+\section{Linearity Analysis}
+
+\subsection{Segmented DAC Linearity}
+Figure~\ref{fig:seg_res} shows the transfer function and linearity analysis of the segmented DAC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{seg_res.png}
+\caption{Transfer function and linearity (DNL/INL) for the segmented DAC.}
+\label{fig:seg_res}
+\end{figure}
+
+\subsection{Single Stage DAC Linearity}
+Figure~\ref{fig:tg_res} shows the transfer function and linearity analysis of the Single Stage DAC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{tg_res.png}
+\caption{Transfer function and linearity (DNL/INL) for the Single Stage DAC.}
+\label{fig:tg_res}
+\end{figure}
+
+\section{Performance Comparison}
+
+\begin{table}[H]
+\centering
+\caption{Overall Comparison: Segmented vs Single Stage DAC}
+\label{tab:overall_comparison}
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Parameter} & \textbf{Segmented DAC} & \textbf{Single Stage DAC} & \textbf{Unit} \\
+\midrule
+ENOB & 7.51 & 7.27 & bits \\
+SINAD & 46.98 & 45.51 & dB \\
+SNR & 48.25 & 48.81 & dB \\
+SFDR & 52.47 & 52.33 & dBc \\
+THD & 0.243 & 0.396 & \% \\
+DC Power & -4.445 & -4.445 & dB \\
+Resistors & 32 & 256 & count \\
+Switches & 40 & 272 & count \\
+Area & Smaller & Larger & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+\section{Conclusion}
+The segmented DAC outperforms the conventional Single Stage DAC in key metrics: \textbf{+0.24 bits ENOB}, \textbf{+1.47 dB SINAD}, and \textbf{1.6$\times$ lower THD}, while using \textbf{87.5\% fewer resistors} and \textbf{85.3\% fewer switches}. The TG DAC shows marginally better SNR (+0.56 dB). 
+
+The use of transmission gates reduced the ON-resistance compared to single NMOS switches, improving linearity. The segmented architecture with $V_{\text{ref}}/16$ for the LSB DAC efficiently achieved 8-bit resolution using smaller resistor strings. Both designs meet the minimum LSB frequency requirement of \SI{10}{kHz} and are suitable for high-performance mixed-signal applications.
+
+\begin{thebibliography}{99}
+\bibitem{1} J. Kim et al., "Design and analysis of a 12-b current-steering DAC in a 14-nm FinFET technology," \textit{IEEE Trans. Circuits Syst. I}, vol. 66, no. 10, pp. 3723-3732, 2019.
+\bibitem{2} B. Murmann, P. Caragiulo, R. Smith, "High-speed DACs for millimeter-wave digital arrays in FinFET CMOS," 2020.
+\bibitem{3} H. Ting, Z. Wu, J. Yan, H. Wu, "A segmented resistor-string DAC based stimulus generator," in \textit{7th ISNE}, 2018, pp. 1-4.
+\bibitem{4} V. Kommangunta et al., "Low-power area-efficient 8-bit coarse-fine resistor-string DAC," in \textit{IEEE ICCE-Asia}, 2020, pp. 1-3.
+\bibitem{5} J. Beaulieu, "12-bit Digital to Analog Converter," University of Maine, 2012.
+\end{thebibliography}
+
+\end{document}
